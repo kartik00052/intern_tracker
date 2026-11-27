@@ -142,14 +142,14 @@ export default function Internships() {
   const saveRecord = (id) => {
     const isSaved = toggleSaved(id);
     setSaved(getSaved());
-    notify(isSaved ? `${id} saved to your ledger` : `${id} removed from saved`);
+    notify(isSaved == null ? 'Browser storage is unavailable' : isSaved ? `${id} saved to your ledger` : `${id} removed from saved`);
   };
 
   useEffect(() => {
     const onKeyDown = (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || route.id) return;
       const target = document.activeElement;
-      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(target.tagName) || target.isContentEditable)) return;
       const total = data?.items.length || 0;
       if (event.key === 'j' || event.key === 'J') {
         event.preventDefault();
@@ -160,7 +160,7 @@ export default function Internships() {
       } else if (event.key === 'Enter' && total) {
         event.preventDefault();
         openRecord(data.items[activeIndex]?.id);
-      } else if (event.key.toLowerCase() === 's' && total) {
+      } else if (event.key.toLowerCase() === 's' && total && !event.repeat) {
         event.preventDefault();
         saveRecord(data.items[activeIndex]?.id);
       }
@@ -296,7 +296,7 @@ export default function Internships() {
             />
           )}
           <p className="results-footer-note">
-            Deep link: <code>{buildHash(`/internships/${data?.items[activeIndex]?.id || 'INT-00421'}`, currentQuery)}</code>
+            Deep link: <code>{data?.items[activeIndex]?.id ? buildHash(`/internships/${data.items[activeIndex].id}`, currentQuery) : 'Select a record'}</code>
           </p>
         </section>
       </div>

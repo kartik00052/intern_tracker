@@ -38,7 +38,16 @@ export default function Pipeline() {
 
   const pipeline = pipelineState.data;
   const runs = runsState.data;
-  const maxDuration = Math.max(...runs.map((run) => run.duration_s));
+  if (!runs.length) {
+    return (
+      <EmptyState
+        title="No crawl runs recorded"
+        message="The sample dataset has no crawl history to display."
+        action={<button type="button" className="btn" onClick={() => runsState.reload()}>Retry</button>}
+      />
+    );
+  }
+  const maxDuration = Math.max(1, ...runs.map((run) => run.duration_s));
 
   return (
     <div>

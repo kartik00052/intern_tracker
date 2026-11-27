@@ -1,7 +1,8 @@
 import { internships, linkChecks } from '../data/internships.js';
 import { companies } from '../data/companies.js';
 import { crawlRuns } from '../data/crawlRuns.js';
-import { overviewData } from '../data/overview.js';
+import { overviewData, pipelineData } from '../data/overview.js';
+import { now } from './clock.js';
 
 const ATS_PROVIDERS = ['greenhouse', 'lever', 'ashby', 'smartrecruiters', 'generic'];
 const STATUSES = ['live', 'redirected', 'closed', 'dead'];
@@ -145,7 +146,7 @@ export async function listInternships({ q = '', filters = {}, sort = 'newest', p
     if (filters.stipendStated && record.stipend_min == null && record.stipend_max == null) return false;
     if (minStipend != null && (record.stipend_max == null || record.stipend_max < minStipend)) return false;
     if (maxStipend != null && (record.stipend_min == null || record.stipend_min > maxStipend)) return false;
-    if (postedHours && Date.now() - Date.parse(record.posted_at) > postedHours * 3600000) return false;
+    if (postedHours && now() - Date.parse(record.posted_at) > postedHours * 3600000) return false;
     return true;
   });
 
@@ -172,9 +173,9 @@ export async function getInternship(id) {
 
 function sparklineFor(companyId) {
   const bucketMs = 7 * 24 * 3600000;
-  const now = Date.now();
+  const current = now();
   return Array.from({ length: 10 }, (_, index) => {
-    const end = now - (9 - index) * bucketMs;
+    const end = current - (9 - index) * bucketMs;
     const start = end - bucketMs;
     return internships.filter((record) => record.company_id === companyId && Date.parse(record.discovered_at) >= start && Date.parse(record.discovered_at) < end).length;
   });
@@ -183,7 +184,7 @@ function sparklineFor(companyId) {
 function decorateCompany(company) {
   return {
     ...company,
-    sample_roles: internships.filter((record) => record.company_id === company.id).length,
+    sample_roles: internships.filter((record) => record.company_id === company.id && record.status === 'live').length,
     spark: sparklineFor(company.id),
   };
 }
@@ -220,11 +221,11 @@ export async function getCompany(id) {
 export async function getPipeline() {
   await delay();
   return {
-    stages: overviewData.stages,
-    discovered: overviewData.stages[0].count,
-    discarded: overviewData.stages[3].discarded,
-    published: overviewData.stages[overviewData.stages.length - 1].count,
-    lastCrawlAt: overviewData.lastCrawlAt,
+    stages: pipelineData.stages,
+    discovered: pipelineData.discovered,
+    discarded: pipelineData.discarded,
+    published: pipelineData.published,
+    lastCrawlAt: pipelineData.lastCrawlAt,
   };
 }
 

@@ -364,8 +364,31 @@
     height: 18px;
   }
 
+  .brand {
+    min-height: 44px;
+  }
+
+  .command-bar-inner {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .command-search {
+    min-width: 0;
+    height: 44px;
+  }
+
   .command-search-label {
     font-size: 11px;
+  }
+
+  .live-status {
+    display: none;
+  }
+
+  .main-shell > div {
+    min-height: 2600px;
   }
 
   .app-footer-inner span:first-child {

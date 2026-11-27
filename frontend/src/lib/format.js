@@ -1,3 +1,5 @@
+import { now } from './clock.js';
+
 const withLeadingZero = (value) => String(value).padStart(2, '0');
 
 const asDate = (value) => {
@@ -11,7 +13,7 @@ export const formatNumber = (value) => new Intl.NumberFormat('en-IN').format(val
 export function relativeTime(value) {
   const date = asDate(value);
   if (!date) return null;
-  const diff = date.getTime() - Date.now();
+  const diff = date.getTime() - now();
   const minutes = Math.round(Math.abs(diff) / 60000);
   const suffix = diff >= 0 ? '' : ' ago';
   const prefix = diff >= 0 ? 'in ' : '';
@@ -66,8 +68,8 @@ export function formatDuration(months) {
 export function deadlineInfo(value) {
   const date = asDate(value);
   if (!date) return null;
-  const today = new Date();
-  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const today = new Date(now());
+  const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
   const days = Math.round((Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) - todayUtc) / 86400000);
   if (days < 0) return { label: `${Math.abs(days)} d past`, urgency: 'past', absolute: formatDate(value) };
   if (days === 0) return { label: 'today', urgency: 'urgent', absolute: formatDate(value) };

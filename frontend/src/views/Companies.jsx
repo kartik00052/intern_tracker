@@ -33,10 +33,11 @@ export default function Companies() {
     () => api.listCompanies({ q: debouncedQ, ats, sort }),
     [debouncedQ, ats, sort],
   );
-  const { data: company } = useAsync(
+  const companyState = useAsync(
     () => (route.id ? api.getCompany(route.id) : Promise.resolve(null)),
     [route.id],
   );
+  const company = companyState.data;
   const internshipId = route.query.internship;
   const internshipState = useAsync(
     () => (internshipId ? api.getInternship(internshipId) : Promise.resolve(null)),
@@ -59,7 +60,7 @@ export default function Companies() {
   const saveRecord = (id) => {
     const isSaved = toggleSaved(id);
     setSaved(getSaved());
-    notify(isSaved ? `${id} saved to your ledger` : `${id} removed from saved`);
+    notify(isSaved == null ? 'Browser storage is unavailable' : isSaved ? `${id} saved to your ledger` : `${id} removed from saved`);
   };
 
   return (
@@ -124,7 +125,11 @@ export default function Companies() {
         </section>
 
         <aside className="panel company-panel" aria-label="Company detail">
-          {company ? (
+          {companyState.loading && route.id ? (
+            <Skeleton rows={6} />
+          ) : companyState.error ? (
+            <EmptyState title="Company detail unavailable" message="Retry reading this source index." action={<button type="button" className="btn" onClick={companyState.reload}>Retry</button>} />
+          ) : company ? (
             <>
               <div className="panel-head">
                 <div>
@@ -158,12 +163,21 @@ export default function Companies() {
                 )) : <p className="company-panel-empty">No sampled internship records for this board.</p>}
               </div>
             </>
+          ) : route.id ? (
+            <EmptyState title="Company not in this ledger" message={`${route.id} was not found in the sample dataset.`} action={<button type="button" className="btn" onClick={closeCompany}>Back to index</button>} />
           ) : (
             <p className="company-panel-empty">Select a company to inspect its adapter, crawl time and sampled listings.</p>
           )}
         </aside>
       </div>
 
+      {internshipId && internshipState.loading && <Skeleton rows={4} />}
+      {internshipId && internshipState.error && (
+        <EmptyState title="Record unavailable" message="Retry reading this internship from the local data source." action={<button type="button" className="btn" onClick={internshipState.reload}>Retry</button>} />
+      )}
+      {internshipId && !internshipState.loading && !internshipState.error && !internshipState.data && (
+        <EmptyState title="Record not in this ledger" message={`${internshipId} was not found in the sample dataset.`} action={<button type="button" className="btn" onClick={closeInternship}>Back to company</button>} />
+      )}
       {internshipState.data && (
         <Drawer
           record={internshipState.data}

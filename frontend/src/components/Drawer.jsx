@@ -31,6 +31,8 @@ export default function Drawer({ record, saved, onClose, onSave }) {
 
   const deadline = deadlineInfo(record.deadline);
   const stipend = formatStipend(record.stipend_min, record.stipend_max, record.currency);
+  const skills = Array.isArray(record.skills) ? record.skills : [];
+  const sourceRecords = Array.isArray(record.source_records) ? record.source_records : [];
 
   const copy = async (value, message) => {
     try {
@@ -44,7 +46,7 @@ export default function Drawer({ record, saved, onClose, onSave }) {
   return (
     <>
       <button type="button" className="drawer-backdrop" aria-label="Close record details" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" ref={panelRef} tabIndex={-1}>
+      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" data-modal-open="true" ref={panelRef} tabIndex={-1}>
         <div className="drawer-inner">
           <div className="drawer-grip">
             <span className="sr-only">Swipe down or use the close button to dismiss</span>
@@ -82,7 +84,7 @@ export default function Drawer({ record, saved, onClose, onSave }) {
           <section className="drawer-section">
             <div className="section-heading">
               <h3 className="panel-title">Record facts</h3>
-              <AtsPill ats={record.ats} />
+              {record.ats ? <AtsPill ats={record.ats} /> : <NotStated compact />}
             </div>
             <div className="facts">
               <Fact label="Record ID"><span className="accent">{record.id}</span></Fact>
@@ -94,28 +96,28 @@ export default function Drawer({ record, saved, onClose, onSave }) {
                 {deadline ? <span title={deadline.absolute}>{deadline.absolute} · {deadline.label}</span> : <NotStated />}
               </Fact>
               <Fact label="Experience">{record.experience || <NotStated />}</Fact>
-              <Fact label="Discovered"><span title={formatTimestamp(record.discovered_at)}>{relativeTime(record.discovered_at)}</span></Fact>
-              <Fact label="Verified"><span title={formatTimestamp(record.last_verified_at)}>{relativeTime(record.last_verified_at)}</span></Fact>
-              <Fact label="Status"><StatusDot status={record.status} /></Fact>
+              <Fact label="Discovered"><span title={formatTimestamp(record.discovered_at) || undefined}>{relativeTime(record.discovered_at) || <NotStated />}</span></Fact>
+              <Fact label="Verified"><span title={formatTimestamp(record.last_verified_at) || undefined}>{relativeTime(record.last_verified_at) || <NotStated />}</span></Fact>
+              <Fact label="Status">{record.status ? <StatusDot status={record.status} /> : <NotStated />}</Fact>
             </div>
           </section>
 
           <section className="drawer-section">
             <div className="section-heading">
               <h3 className="panel-title">Skills in source</h3>
-              <span className="eyebrow">{record.skills.length} terms</span>
+              <span className="eyebrow">{skills.length} terms</span>
             </div>
             <div className="skills-list">
-              {record.skills.map((skill) => <span className="pill" key={skill}>{skill}</span>)}
+              {skills.map((skill) => <span className="pill" key={skill}>{skill}</span>)}
             </div>
           </section>
 
           <section className="drawer-section">
             <div className="section-heading">
               <h3 className="panel-title">Provenance</h3>
-              <span className="eyebrow">{record.source_records.length} source records</span>
+              <span className="eyebrow">{sourceRecords.length} source records</span>
             </div>
-            <ProvenancePanel records={record.source_records} />
+            <ProvenancePanel records={sourceRecords} />
           </section>
 
           <section className="drawer-section">

@@ -9,7 +9,7 @@ const COMMANDS = [
   { id: 'cmd-live', kind: 'command', icon: '03', title: 'Live records only', meta: 'filter · status=live', path: '/internships', query: { status: 'live' } },
   { id: 'cmd-remote', kind: 'command', icon: '04', title: 'Remote records only', meta: 'filter · remote=1', path: '/internships', query: { remote: '1' } },
   { id: 'cmd-stipend', kind: 'command', icon: '05', title: 'Stipend stated only', meta: 'filter · stipendStated=1', path: '/internships', query: { stipendStated: '1' } },
-  { id: 'cmd-companies', kind: 'command', icon: '06', title: 'Companies index', meta: '24 sources', path: '/companies' },
+  { id: 'cmd-companies', kind: 'command', icon: '06', title: 'Companies index', meta: 'source index', path: '/companies' },
   { id: 'cmd-pipeline', kind: 'command', icon: '07', title: 'Pipeline', meta: 'crawl runs', path: '/pipeline' },
   { id: 'cmd-saved', kind: 'command', icon: '08', title: 'Saved records', meta: 'local ledger', path: '/saved' },
 ];
@@ -92,6 +92,7 @@ export default function CommandPalette({ open, initialQuery = '', onClose }) {
   }, [query, results]);
 
   const flatItems = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  const activeIndex = flatItems.length ? Math.min(Math.max(selected, 0), flatItems.length - 1) : -1;
 
   useEffect(() => {
     setSelected(0);
@@ -121,7 +122,7 @@ export default function CommandPalette({ open, initialQuery = '', onClose }) {
       setSelected((value) => (flatItems.length ? (value - 1 + flatItems.length) % flatItems.length : 0));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      run(flatItems[selected]);
+      run(flatItems[activeIndex]);
     }
   };
 
@@ -130,7 +131,7 @@ export default function CommandPalette({ open, initialQuery = '', onClose }) {
   return (
     <>
       <button type="button" className="palette-backdrop" aria-label="Close command palette" onClick={onClose} />
-      <section className="command-palette" role="dialog" aria-modal="true" aria-label="Command palette" ref={panelRef} tabIndex={-1}>
+      <section className="command-palette" role="dialog" aria-modal="true" aria-label="Command palette" data-modal-open="true" ref={panelRef} tabIndex={-1}>
         <div className="palette-input-wrap">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <circle cx="7" cy="7" r="4.5" stroke="var(--ink-faint)" strokeWidth="1.2" />
@@ -143,15 +144,18 @@ export default function CommandPalette({ open, initialQuery = '', onClose }) {
             onKeyDown={onKeyDown}
             placeholder="Search records, companies, or type a command"
             aria-label="Search records, companies, and commands"
-            aria-activedescendant={flatItems.length ? `palette-option-${selected}` : undefined}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-results"
+            aria-activedescendant={activeIndex >= 0 ? `palette-option-${activeIndex}` : undefined}
             data-autofocus
           />
           <kbd className="kbd">Esc</kbd>
         </div>
-        <div className="palette-list" ref={listRef} role="listbox" aria-label="Search results">
+        <div className="palette-list" id="palette-results" ref={listRef} role="listbox" aria-label="Search results">
           {groups.map((group) => (
-            <div key={group.label}>
-              <p className="palette-group-label">{group.label}</p>
+            <div key={group.label} role="presentation">
+              <p className="palette-group-label" role="presentation">{group.label}</p>
               {group.items.map((item) => {
                 index += 1;
                 const itemIndex = index;
@@ -159,7 +163,7 @@ export default function CommandPalette({ open, initialQuery = '', onClose }) {
                   <button
                     type="button"
                     role="option"
-                    aria-selected={selected === itemIndex}
+                    aria-selected={activeIndex === itemIndex}
                     id={`palette-option-${itemIndex}`}
                     data-index={itemIndex}
                     className="palette-item"

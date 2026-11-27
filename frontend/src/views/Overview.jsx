@@ -39,7 +39,7 @@ export default function Overview() {
     );
   }
 
-  const maxDiscovery = Math.max(...data.discovery.map((day) => day.discovered));
+  const maxDiscovery = data.discovery.reduce((value, day) => Math.max(value, day.discovered || 0), 0);
 
   return (
     <div className="overview-view">

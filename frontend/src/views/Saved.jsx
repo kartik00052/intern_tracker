@@ -27,23 +27,24 @@ export default function Saved() {
 
   const counts = useMemo(() => {
     const result = Object.fromEntries(savedStatuses.map((status) => [status, 0]));
-    Object.values(meta).forEach((item) => {
-      if (result[item.status] != null) result[item.status] += 1;
+    const visibleIds = new Set((data || []).map((record) => record.id));
+    Object.entries(meta).forEach(([id, item]) => {
+      if (visibleIds.has(id) && result[item.status] != null) result[item.status] += 1;
     });
     return result;
-  }, [meta]);
+  }, [meta, data]);
 
   const refresh = () => setMeta(getSaved());
 
   const updateMeta = (id, patch) => {
-    updateSavedMeta(id, patch);
+    if (!updateSavedMeta(id, patch)) notify('Browser storage is unavailable');
     refresh();
   };
 
   const remove = (id) => {
-    removeSaved(id);
+    const removed = removeSaved(id);
     refresh();
-    notify(`${id} removed from saved`);
+    notify(removed ? `${id} removed from saved` : 'Browser storage is unavailable');
   };
 
   const exportCsv = () => {
@@ -70,14 +71,14 @@ export default function Saved() {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
-    notify(`${data.length} saved records exported`);
+    notify(`${data?.length || 0} saved records exported`);
   };
 
   const clearAll = () => {
-    clearSaved();
+    const cleared = clearSaved();
     setConfirming(false);
     refresh();
-    notify('Saved ledger cleared');
+    notify(cleared ? 'Saved ledger cleared' : 'Browser storage is unavailable');
   };
 
   return (

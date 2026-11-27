@@ -43,8 +43,12 @@ export function navigate(path, query = {}, options = {}) {
     window.dispatchEvent(new Event('hashchange'));
     return;
   }
-  if (options.replace) window.history.replaceState(null, '', next);
-  else window.location.hash = next;
+  if (options.replace) {
+    window.history.replaceState(null, '', next);
+    window.dispatchEvent(new Event('hashchange'));
+    return;
+  }
+  window.location.hash = next;
 }
 
 export function splitList(value) {

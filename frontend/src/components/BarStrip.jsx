@@ -1,6 +1,7 @@
 export default function BarStrip({ data = [], onSelect }) {
   const max = Math.max(1, ...data.flatMap((item) => [item.discovered, item.published]));
-  const summary = `${data.length} days of discovery activity. Peak ${Math.max(...data.map((item) => item.discovered))} postings discovered.`;
+  const peak = data.reduce((value, item) => Math.max(value, item.discovered || 0), 0);
+  const summary = `${data.length} days of discovery activity. Peak ${peak} postings discovered.`;
 
   return (
     <figure>

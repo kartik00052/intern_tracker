@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { now } from './clock.js';
 import { parseHash } from './router.js';
 
 export function useRoute() {
@@ -129,7 +130,7 @@ const toastListeners = new Set();
 const emitToasts = () => toastListeners.forEach((listener) => listener(toastItems));
 
 export function notify(message, tone = 'default') {
-  const toast = { id: `${Date.now()}-${Math.random()}`, message, tone };
+  const toast = { id: `${now()}-${Math.random()}`, message, tone };
   toastItems = [...toastItems.slice(-2), toast];
   emitToasts();
   window.setTimeout(() => dismissToast(toast.id), 3200);

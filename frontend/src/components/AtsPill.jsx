@@ -1,3 +1,5 @@
+import NotStated from './NotStated.jsx';
+
 export default function AtsPill({ ats }) {
-  return <span className="pill ats-pill" data-ats={ats}>{ats}</span>;
+  return ats ? <span className="pill ats-pill" data-ats={ats}>{ats}</span> : <NotStated compact />;
 }

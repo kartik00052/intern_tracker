@@ -25,7 +25,6 @@ export default function CommandBar({ active, onOpenPalette, lastCrawlAt }) {
           <a
             className="brand"
             href="#/"
-            aria-label="Internship Intelligence home"
             onClick={(event) => {
               event.preventDefault();
               navigate('/');
@@ -39,13 +38,16 @@ export default function CommandBar({ active, onOpenPalette, lastCrawlAt }) {
             <span className="brand-sub">The Ledger</span>
           </a>
 
-          <nav className="nav-tabs" aria-label="Primary navigation">
+          <nav className="nav-tabs" role="tablist" aria-label="Primary navigation">
             {NAV.map((item) => (
               <button
                 type="button"
                 key={item.name}
+                id={`nav-tab-${item.name}`}
                 className="nav-tab"
-                aria-current={active === item.name ? 'page' : undefined}
+                role="tab"
+                aria-selected={active === item.name}
+                aria-controls="main-content"
                 onClick={() => navigate(item.path)}
               >
                 {item.label}
@@ -53,7 +55,7 @@ export default function CommandBar({ active, onOpenPalette, lastCrawlAt }) {
             ))}
           </nav>
 
-          <button type="button" className="command-search" onClick={() => onOpenPalette('')} aria-label="Open command palette">
+          <button type="button" className="command-search" onClick={() => onOpenPalette('')} aria-label="Search records, companies, commands / — open command palette">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.2" />
               <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.2" />
@@ -69,13 +71,16 @@ export default function CommandBar({ active, onOpenPalette, lastCrawlAt }) {
         </div>
       </header>
 
-      <nav className="mobile-tabs" aria-label="Mobile navigation">
+      <nav className="mobile-tabs" role="tablist" aria-label="Mobile navigation">
         {NAV.map((item) => (
           <button
             type="button"
             key={item.name}
+            id={`mobile-tab-${item.name}`}
             className="mobile-tab"
-            aria-current={active === item.name ? 'page' : undefined}
+            role="tab"
+            aria-selected={active === item.name}
+            aria-controls="main-content"
             onClick={() => navigate(item.path)}
           >
             <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">

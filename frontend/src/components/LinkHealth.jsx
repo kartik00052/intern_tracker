@@ -10,13 +10,14 @@ const statusForCode = (code) => {
 
 export default function LinkHealth({ link, status }) {
   if (!link) return <p className="faint mono">No link check recorded.</p>;
+  const history = Array.isArray(link.history) ? link.history : [];
 
   return (
     <div>
       <div className="link-health-grid">
         <div className="link-health-cell">
           <span>Check status</span>
-          <strong>{status}</strong>
+          <strong>{status || <NotStated compact />}</strong>
         </div>
         <div className="link-health-cell">
           <span>HTTP response</span>
@@ -24,19 +25,19 @@ export default function LinkHealth({ link, status }) {
         </div>
         <div className="link-health-cell">
           <span>Latency</span>
-          <strong>{link.latency_ms} ms</strong>
+          <strong>{link.latency_ms == null ? <NotStated compact /> : `${link.latency_ms} ms`}</strong>
         </div>
         <div className="link-health-cell">
           <span>Last checked</span>
-          <strong>{formatTimestamp(link.checked_at)}</strong>
+          <strong>{formatTimestamp(link.checked_at) || <NotStated compact />}</strong>
         </div>
         <div className="link-health-cell" style={{ gridColumn: '1 / -1' }}>
           <span>Redirect target</span>
           <strong>{link.redirect_to ? <a href={link.redirect_to} target="_blank" rel="noopener noreferrer">{link.redirect_to}</a> : <NotStated compact />}</strong>
         </div>
       </div>
-      <div className="history-strip" role="img" aria-label={`Recent link checks: ${link.history.map((entry) => formatHttpStatus(entry.status)).join(', ')}`}>
-        {link.history.map((entry, index) => (
+      <div className="history-strip" role="img" aria-label={`Recent link checks: ${history.map((entry) => formatHttpStatus(entry.status)).join(', ')}`}>
+        {history.map((entry, index) => (
           <span
             key={`${entry.checked_at}-${index}`}
             className="history-cell"
