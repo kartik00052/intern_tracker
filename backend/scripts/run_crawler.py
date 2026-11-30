@@ -68,16 +68,9 @@ async def crawl_source(session: AsyncSession, source: Source) -> dict[str, int]:
     await session.flush()
 
     counts = Counter(
-        {
-            "discovered": 0,
-            "new": 0,
-            "updated": 0,
-            "unchanged": 0,
-            "excluded": 0,
-            "uncertain": 0,
-            "errors": 0,
-        }
+        discovered=0, new=0, updated=0, unchanged=0, excluded=0, uncertain=0, errors=0
     )
+    class_counts = Counter(internship=0, uncertain=0, excluded=0)
     reasons: Counter[str] = Counter()
     repo = InternshipRepository(session)
 
@@ -98,18 +91,26 @@ async def crawl_source(session: AsyncSession, source: Source) -> dict[str, int]:
         await session.flush()
 
         for candidate in candidates:
-            if not candidate.ats_job_id or not candidate.title:
+            try:
+                if not candidate.ats_job_id or not candidate.title:
+                    counts["errors"] += 1
+                    reasons["missing_required_field"] += 1
+                    continue
+                classification, classification_reasons = classify(candidate)
+                class_counts[classification] += 1
+                reasons.update(classification_reasons)
+                if classification != "internship":
+                    counts[classification] += 1
+                    continue
+                normalized = normalize(
+                    candidate, classification, classification_reasons
+                )
+                _, action = await repo.upsert(source.id, normalized, snapshot.id)
+                counts[action] += 1
+            except Exception as exc:  # noqa: BLE001 - bad record must not abort source
                 counts["errors"] += 1
-                reasons["missing_required_field"] += 1
+                reasons[f"parse_error:{type(exc).__name__}"] += 1
                 continue
-            classification, classification_reasons = classify(candidate)
-            reasons.update(classification_reasons)
-            if classification != "internship":
-                counts[classification] += 1
-                continue
-            normalized = normalize(candidate, classification, classification_reasons)
-            _, action = await repo.upsert(source.id, normalized, snapshot.id)
-            counts[action] += 1
 
         source.status = "verified"
         source.last_success_at = datetime.now(UTC)
@@ -123,13 +124,36 @@ async def crawl_source(session: AsyncSession, source: Source) -> dict[str, int]:
         source.notes = None
         run.status = "success" if counts["errors"] == 0 else "partial"
     except (SafeHTTPError, SQLAlchemyError, ValueError, TypeError, RuntimeError) as exc:
-        counts["errors"] += 1
-        reasons["fetch_failed"] += 1
-        source.status = "failed"
-        source.failure_count += 1
-        source.notes = f"{type(exc).__name__}: {exc}"
-        run.status = "failed"
-        run.error_summary = source.notes
+        await session.rollback()
+        async with async_session_factory() as fail_session:
+            fresh_source = await fail_session.get(Source, source.id)
+            fail_run = CrawlRun(
+                source_id=source.id,
+                adapter=source.ats_name,
+                target=f"{source.company.name}/{source.board_token}",
+                started_at=started_at,
+                finished_at=datetime.now(UTC),
+                duration_s=int((datetime.now(UTC) - started_at).total_seconds()),
+                status="failed",
+                discovered=counts["discovered"],
+                new=0,
+                updated=0,
+                unchanged=0,
+                errors=counts["errors"] + 1,
+                error_summary=f"{type(exc).__name__}: {exc}",
+                classification_counts=dict(class_counts),
+                exclusion_reasons=dict(reasons),
+            )
+            fail_session.add(fail_run)
+            if fresh_source is not None:
+                fresh_source.status = "failed"
+                fresh_source.failure_count = (fresh_source.failure_count or 0) + 1
+                fresh_source.notes = fail_run.error_summary
+            await fail_session.commit()
+        print(
+            f"{source.ats_name:10s} {source.board_token:20s} FAILED {type(exc).__name__}: {exc}"
+        )
+        return dict(counts | {"errors": counts["errors"] + 1})
     finally:
         await adapter.close()
 
@@ -138,6 +162,8 @@ async def crawl_source(session: AsyncSession, source: Source) -> dict[str, int]:
     run.updated = counts["updated"]
     run.unchanged = counts["unchanged"]
     run.errors = counts["errors"]
+    run.classification_counts = dict(class_counts)
+    run.exclusion_reasons = dict(reasons)
     run.finished_at = datetime.now(UTC)
     run.duration_s = int((run.finished_at - started_at).total_seconds())
     await session.commit()
@@ -187,8 +213,17 @@ async def run_crawler(
             .options(selectinload(Source.company))
             .where(Source.id.in_([source.id for source in sources]))
         )
-        for source in fresh.scalars().all():
-            counts = await crawl_source(session, source)
+        sources_fresh = list(fresh.scalars().all())
+    for src in sources_fresh:
+        async with async_session_factory() as source_session:
+            source = (
+                await source_session.execute(
+                    select(Source)
+                    .options(selectinload(Source.company))
+                    .where(Source.id == src.id)
+                )
+            ).scalar_one()
+            counts = await crawl_source(source_session, source)
             totals.update(counts)
 
     print(
