@@ -1,11 +1,4 @@
-# backend/app/crawler/pipelines/__init__.py
-from app.crawler.pipelines.classification import ClassificationResult, InternshipClassifier
-from app.crawler.pipelines.deduplication import DeduplicationPipeline
-from app.crawler.pipelines.normalization import EntityNormalizer
+from app.crawler.pipelines.classification import classify
+from app.crawler.pipelines.normalization import EvidenceData, NormalizedInternship, normalize
 
-__all__ = [
-    "ClassificationResult",
-    "DeduplicationPipeline",
-    "EntityNormalizer",
-    "InternshipClassifier",
-]
+__all__ = ["EvidenceData", "NormalizedInternship", "classify", "normalize"]

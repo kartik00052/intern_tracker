@@ -1,0 +1,47 @@
+company_name,ats,board_token,http_status,reason,checked_at
+Stripe,greenhouse,stripe,,ResponseTooLargeError: response exceeded 5242880 bytes,2026-11-30T17:22:16.004503+00:00
+Databricks,greenhouse,databricks,,ResponseTooLargeError: response exceeded 5242880 bytes,2026-11-30T17:22:16.004503+00:00
+Swiggy,greenhouse,swiggy,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+BrowserStack,greenhouse,browserstack,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Freshworks,greenhouse,freshworks,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Razorpay,greenhouse,razorpay,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Notion,greenhouse,notion,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Canva,greenhouse,canva,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Zomato,greenhouse,zomato,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+CRED,greenhouse,cred,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Paytm,greenhouse,paytm,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+PhonePe,greenhouse,phonepe,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Meesho,greenhouse,meesho,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Zoho,greenhouse,zoho,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Adobe,greenhouse,adobe,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Uber,greenhouse,uber,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Netflix,greenhouse,netflix,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Postman,lever,postman,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Netlify,lever,netlify,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Figma,lever,figma,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Plaid,lever,plaid,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Asana,lever,asana,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Airtable,lever,airtable,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Airbnb,lever,airbnb,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Stripe,lever,stripe,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Databricks,lever,databricks,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Zomato,lever,zomato,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Swiggy,lever,swiggy,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Groww,lever,groww,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Razorpay,lever,razorpay,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Notion,lever,notion,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Dropbox,lever,dropbox,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Robinhood,lever,robinhood,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Rippling,lever,rippling,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Retool,lever,retool,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Sentry,lever,sentry,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Snyk,lever,snyk,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Sourcegraph,lever,sourcegraph,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Typeform,lever,typeform,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Webflow,lever,webflow,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+1Password,lever,1password,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Policybazaar,lever,policybazaar,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Delhivery,lever,delhivery,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Urban Company,lever,urbancompany,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Unacademy,lever,unacademy,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00
+Vedantu,lever,vedantu,,ValueError: HTTP 404,2026-11-30T17:22:16.004503+00:00

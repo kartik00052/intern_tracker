@@ -1,0 +1,29 @@
+[
+  {
+    "additionalPlain": "Role is a hybrid based in Washington, DC. Hybrid is defined by our company as 3+ days/week in the office when not on vacation. Remote employees will not be considered for this role.\n",
+    "additional": "<div><span>Role is a hybrid based in Washington, DC. Remote employees will not be considered for this role.</span></div>",
+    "categories": {
+      "commitment": "Full-time",
+      "location": "Washington, DC",
+      "team": "Client Solutions",
+      "allLocations": [
+        "Washington, DC"
+      ]
+    },
+    "createdAt": 1737169343758,
+    "descriptionPlain": "About Alloy.ai\nAlloy.ai is the Commerce Intelligence System for consumer brands.\n\nAbout The Role\nWe are looking for an Engagement Manager for our Client Solutions team.",
+    "description": "<p>About Alloy.ai</p><p>We are looking for an Engagement Manager for our Client Solutions team.</p>",
+    "id": "09561ec2-92db-40fb-b9ab-0c82f0ba9a6e",
+    "salaryRange": {
+      "min": 165000,
+      "max": 200000,
+      "currency": "USD",
+      "interval": "per-year-salary"
+    },
+    "text": "Customer Success - Enterprise Engagement Manager",
+    "country": "US",
+    "workplaceType": "hybrid",
+    "hostedUrl": "https://jobs.lever.co/alloy/09561ec2-92db-40fb-b9ab-0c82f0ba9a6e",
+    "applyUrl": "https://jobs.lever.co/alloy/09561ec2-92db-40fb-b9ab-0c82f0ba9a6e/apply"
+  }
+]

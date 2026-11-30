@@ -1,9 +1,10 @@
-# backend/app/models/internship.py
-from datetime import date, datetime, timezone
-from decimal import Decimal
-from typing import TYPE_CHECKING, List, Optional
 import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any
+
 from sqlalchemy import (
+    JSON,
     Boolean,
     Date,
     DateTime,
@@ -15,16 +16,17 @@ from sqlalchemy import (
     Uuid,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
 from app.db.base import Base
 
 if TYPE_CHECKING:
     from app.models.company import Company
+    from app.models.extraction_evidence import ExtractionEvidence
+    from app.models.link_check import LinkCheck
     from app.models.source_record import SourceRecord
 
 
 class Internship(Base):
-    """Canonical Internship entity representing a unique verified opportunity."""
-
     __tablename__ = "internships"
 
     company_id: Mapped[uuid.UUID] = mapped_column(
@@ -33,63 +35,70 @@ class Internship(Base):
         nullable=False,
         index=True,
     )
-    title: Mapped[str] = mapped_column(String(500), nullable=False, index=True)
-    normalized_title: Mapped[str] = mapped_column(String(500), nullable=False, index=True)
-    role_category: Mapped[Optional[str]] = mapped_column(String(150), nullable=True, index=True)
-    department: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    normalized_title: Mapped[str] = mapped_column(String(500), nullable=False)
+    location: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(255), nullable=True, index=True)
+    country: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    is_remote: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    employment_type: Mapped[str] = mapped_column(
+        String(50), nullable=False, default="Internship"
+    )
+    work_mode: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    domain: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    description_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    skills: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    experience: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
-    # Location attributes
-    location: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    city: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
-    state: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    country: Mapped[Optional[str]] = mapped_column(String(100), nullable=True, index=True)
-    is_remote: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
-    remote_type: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)  # fully_remote, hybrid, on_site
-
-    # Compensation (Zero-hallucination: explicitly None if not stated)
-    stipend_currency: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
-    stipend_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
-    stipend_interval: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)  # hourly, monthly, lump_sum
-    min_stipend: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
-    max_stipend: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2), nullable=True)
-
-    # Dates and duration
-    start_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    end_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-    duration_weeks: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    deadline: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
-
-    # Requirements and content
-    experience_level: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
-    requirements_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    description_markdown: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-
-    # Deduplication and identity keys
-    content_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
-    canonical_application_url: Mapped[str] = mapped_column(
-        String(2048),
-        nullable=False,
-        unique=True,
-        index=True,
+    classification: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="uncertain", index=True
+    )
+    classification_reasons: Mapped[list[Any]] = mapped_column(
+        JSON, nullable=False, default=list
     )
 
-    # Verification state
-    status: Mapped[str] = mapped_column(String(50), default="active", nullable=False, index=True)
+    stipend_min: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    stipend_max: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    stipend_period: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    duration_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_text: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
+    posted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    ats: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    source_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    apply_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    original_job_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    search_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     discovered_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        nullable=False,
+        DateTime(timezone=True), nullable=False, index=True
     )
-    last_verified_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        nullable=False,
+    last_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="active", index=True
+    )
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    needs_reverification: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
     )
 
-    # Relationships
-    company: Mapped["Company"] = relationship("Company", back_populates="internships")
-    source_records: Mapped[List["SourceRecord"]] = relationship(
-        "SourceRecord",
-        back_populates="internship",
-        cascade="all, delete-orphan",
+    company: Mapped["Company"] = relationship("Company")
+    source_records: Mapped[list["SourceRecord"]] = relationship(
+        "SourceRecord", back_populates="internship", cascade="all, delete-orphan"
+    )
+    evidence: Mapped[list["ExtractionEvidence"]] = relationship(
+        "ExtractionEvidence", back_populates="internship", cascade="all, delete-orphan"
+    )
+    link_checks: Mapped[list["LinkCheck"]] = relationship(
+        "LinkCheck", back_populates="internship", cascade="all, delete-orphan"
     )

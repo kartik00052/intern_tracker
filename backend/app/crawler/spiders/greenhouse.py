@@ -1,158 +1,99 @@
-# backend/app/crawler/spiders/greenhouse.py
-from datetime import datetime, timezone
-import hashlib
-from typing import Any, AsyncGenerator, Dict, List, Optional
-import httpx
-try:
-    from selectolax.lexbor import LexborHTMLParser as HTMLParser
-except ImportError:
-    from selectolax.parser import HTMLParser  # type: ignore[no-redef]
-from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_exponential
+from datetime import UTC, datetime
+from typing import Any
 
-from app.core.config import settings
-from app.crawler.spiders.base import BaseSourceAdapter, CompanyTarget, ExtractedJob, RawJobRecord
-import orjson
+from app.crawler.spiders.base import (
+    ATS_GREENHOUSE,
+    BaseSourceAdapter,
+    CompanyTarget,
+    JobCandidate,
+    SourceFetch,
+)
+from app.utils.text import clean_text, html_to_text, sha256_json
+
+GREENHOUSE_JOBS_URL = (
+    "https://boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true"
+)
 
 
 class GreenhouseAdapter(BaseSourceAdapter):
-    """Source adapter for companies hosting job boards on Greenhouse."""
+    ats_name = ATS_GREENHOUSE
 
-    ats_name: str = "greenhouse"
-    API_BASE_URL: str = "https://boards-api.greenhouse.io/v1/boards/{board_token}/jobs?content=true"
+    def board_url(self, token: str) -> str:
+        return GREENHOUSE_JOBS_URL.format(token=token)
 
-    def __init__(self, client: Optional[httpx.AsyncClient] = None) -> None:
-        self._client = client
-
-    async def _get_client(self) -> httpx.AsyncClient:
-        if self._client is None or self._client.is_closed:
-            self._client = httpx.AsyncClient(
-                headers={"User-Agent": settings.CRAWLER_USER_AGENT},
-                timeout=settings.CRAWLER_REQUEST_TIMEOUT_SECONDS,
-                follow_redirects=True,
-            )
-        return self._client
-
-    @retry(
-        reraise=True,
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=1.5, min=2.0, max=10.0),
-        retry=retry_if_exception_type((httpx.RequestError, httpx.HTTPStatusError)),
-    )
-    async def _fetch_board_data(self, client: httpx.AsyncClient, url: str) -> Dict[str, Any]:
-        """Fetch Greenhouse board JSON with resilient retry backoff."""
-        response = await client.get(url)
-        response.raise_for_status()
-        return orjson.loads(response.content)
-
-    async def fetch_jobs(self, target: CompanyTarget) -> AsyncGenerator[RawJobRecord, None]:
-        """Fetch all listings for the given Greenhouse board token."""
-        board_token = target.ats_identifier or target.slug
-        url = self.API_BASE_URL.format(board_token=board_token)
+    async def discover_jobs(self, target: CompanyTarget) -> SourceFetch:
+        url = target.base_url or self.board_url(target.board_token)
         client = await self._get_client()
-
-        try:
-            data = await self._fetch_board_data(client, url)
-        except Exception:
-            return
-
-        jobs_list: List[Dict[str, Any]] = data.get("jobs", [])
-        for job_dict in jobs_list:
-            job_payload_bytes = orjson.dumps(job_dict)
-            payload_str = job_payload_bytes.decode("utf-8")
-            payload_hash = hashlib.sha256(job_payload_bytes).hexdigest()
-            ats_job_id = str(job_dict.get("id")) if job_dict.get("id") is not None else None
-
-            yield RawJobRecord(
-                source_adapter=self.ats_name,
-                source_url=job_dict.get("absolute_url") or url,
-                raw_payload=payload_str,
-                payload_hash=payload_hash,
-                company_id=target.id,
-                content_type="application/json",
-                ats_job_id=ats_job_id,
-                crawled_at=datetime.now(timezone.utc),
+        response = await client.get(url)
+        if response.status_code != 200:
+            raise RuntimeError(
+                f"Greenhouse returned HTTP {response.status_code} for {target.board_token}"
             )
-
-    def parse_job(self, raw_record: RawJobRecord) -> ExtractedJob:
-        """Parse raw Greenhouse JSON job payload into an ExtractedJob."""
-        data: Dict[str, Any] = orjson.loads(raw_record.raw_payload)
-
-        title = (data.get("title") or "").strip()
-        ats_job_id = str(data.get("id")) if data.get("id") is not None else raw_record.ats_job_id
-        application_url = data.get("absolute_url") or raw_record.source_url
-
-        # Location extraction
-        location_obj = data.get("location") or {}
-        location_name = location_obj.get("name") if isinstance(location_obj, dict) else str(location_obj)
-        location_str = (location_name or "").strip() or None
-
-        # Department extraction
-        departments = data.get("departments") or []
-        department_name: Optional[str] = None
-        if departments and isinstance(departments, list):
-            department_name = departments[0].get("name")
-
-        # HTML content & clean text extraction via selectolax
-        content_html = data.get("content") or ""
-        content_text = ""
-        if content_html:
-            parser = HTMLParser(content_html)
-            content_text = parser.text(separator=" ", strip=True)
-
-        # Detect remote status
-        is_remote = False
-        remote_type = "on_site"
-        combined_text = f"{title} {location_str or ''}".lower()
-        if "remote" in combined_text or "anywhere" in combined_text:
-            is_remote = True
-            remote_type = "fully_remote"
-        elif "hybrid" in combined_text:
-            is_remote = True
-            remote_type = "hybrid"
-
-        extracted_fields = {
-            "title": title,
-            "ats_job_id": ats_job_id,
-            "location": location_str,
-            "department": department_name,
-            "updated_at": data.get("updated_at"),
-            "data_compliance": data.get("data_compliance"),
-        }
-
-        inferred_fields = {
-            "is_remote": is_remote,
-            "remote_type": remote_type,
-        }
-
-        return ExtractedJob(
-            source_adapter=self.ats_name,
-            company_id=raw_record.company_id,
-            title=title,
-            application_url=application_url,
-            source_url=raw_record.source_url,
-            ats_job_id=ats_job_id,
-            department=department_name,
-            location=location_str,
-            is_remote=is_remote,
-            remote_type=remote_type,
-            # Compensation strictly None unless structured field exists
-            stipend_currency=None,
-            stipend_amount=None,
-            stipend_interval=None,
-            min_stipend=None,
-            max_stipend=None,
-            start_date=None,
-            end_date=None,
-            duration_weeks=None,
-            deadline=None,
-            experience_level="Internship / Entry",
-            description_html=content_html or None,
-            description_text=content_text or None,
-            extracted_fields=extracted_fields,
-            inferred_fields=inferred_fields,
+        payload = response.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
+            raise TypeError("unexpected Greenhouse response shape")
+        fetched_at = datetime.now(UTC)
+        return SourceFetch(
+            source_id=target.source_id,
+            company_id=target.company_id,
+            company_name=target.company_name,
+            url=url,
+            payload=payload,
+            payload_text=response.text,
+            content_hash=sha256_json(payload),
+            fetched_at=fetched_at,
+            http_status=response.status_code,
+            size_bytes=len(response.content),
         )
 
-    async def close(self) -> None:
-        """Close the underlying HTTP client session."""
-        if self._client and not self._client.is_closed:
-            await self._client.aclose()
+    def parse_job(self, fetch: SourceFetch, raw_job: dict[str, Any]) -> JobCandidate:
+        title = clean_text(raw_job.get("title")) or ""
+        identifier = raw_job.get("id")
+        source_url = clean_text(raw_job.get("absolute_url")) or fetch.url
+        location_obj = raw_job.get("location")
+        location = None
+        if isinstance(location_obj, dict):
+            location = clean_text(location_obj.get("name"))
+        departments = raw_job.get("departments")
+        department = None
+        if isinstance(departments, list) and departments:
+            first = departments[0]
+            if isinstance(first, dict):
+                department = clean_text(first.get("name"))
+        content_html = clean_text(raw_job.get("content"))
+        text = html_to_text(content_html)
+        combined = f"{title} {location or ''}".lower()
+        is_remote = "remote" in combined or "anywhere" in combined
+        work_mode = (
+            "remote" if is_remote else "hybrid" if "hybrid" in combined else "on_site"
+        )
+        return JobCandidate(
+            source_id=fetch.source_id,
+            company_id=fetch.company_id,
+            company_name=fetch.company_name,
+            ats=self.ats_name,
+            ats_job_id=str(identifier) if identifier is not None else "",
+            source_url=source_url,
+            application_url=source_url,
+            title=title,
+            location=location,
+            department=department,
+            employment_type=clean_text(raw_job.get("employment_type")),
+            description_html=content_html,
+            description_text=text,
+            content_hash=sha256_json(raw_job),
+            fetched_at=fetch.fetched_at,
+            extracted_fields={
+                "title": title,
+                "ats_job_id": str(identifier) if identifier is not None else None,
+                "location": location,
+                "department": department,
+                "absolute_url": source_url,
+                "updated_at": raw_job.get("updated_at"),
+            },
+            inferred_fields={
+                "is_remote": is_remote,
+                "work_mode": work_mode,
+                "evidence_text": f"{title} {location or ''}".strip(),
+            },
+        )

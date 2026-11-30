@@ -1,123 +1,193 @@
-# backend/app/schemas/internship.py
-from datetime import date, datetime
-from decimal import Decimal
-from typing import Any, Dict, List, Optional
 import uuid
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl
+from datetime import date, datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-class CompanyRead(BaseModel):
-    """Schema for nested company details."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    name: str
-    slug: str
-    domain: Optional[str] = None
-    logo_url: Optional[str] = None
-    careers_url: Optional[str] = None
-    ats_provider: Optional[str] = None
+def as_list(value: Any) -> list[Any]:
+    if isinstance(value, list):
+        return value
+    if value is None or value == "":
+        return []
+    return [value]
 
 
 class SourceRecordRead(BaseModel):
-    """Schema for source record provenance attached to an internship."""
-
     model_config = ConfigDict(from_attributes=True)
 
-    id: uuid.UUID
-    source_adapter: str
-    source_url: str
-    application_url: str
-    ats_job_id: Optional[str] = None
-    link_status: str
+    source: str
+    ats_job_id: str | None = None
+    url: str
     discovered_at: datetime
-    last_verified_at: datetime
-    extracted_fields: Dict[str, Any] = Field(default_factory=dict)
-    inferred_fields: Dict[str, Any] = Field(default_factory=dict)
+    field_provenance: dict[str, str] = Field(default_factory=dict)
 
 
-class InternshipBase(BaseModel):
-    """Common fields for Internship representations."""
+class LinkCheckRead(BaseModel):
+    internship_id: uuid.UUID
+    http_status: int | None = None
+    latency_ms: int | None = None
+    redirect_to: str | None = None
+    checked_at: datetime
+    history: list[dict[str, Any]] = Field(default_factory=list)
 
+
+class InternshipRead(BaseModel):
+    id: uuid.UUID
+    company_id: uuid.UUID
+    company_name: str
     title: str
-    normalized_title: str
-    role_category: Optional[str] = None
-    department: Optional[str] = None
-    location: Optional[str] = None
-    city: Optional[str] = None
-    state: Optional[str] = None
-    country: Optional[str] = None
-    is_remote: bool = False
-    remote_type: Optional[str] = None
-
-    # Zero-hallucination rule: default None
-    stipend_currency: Optional[str] = None
-    stipend_amount: Optional[Decimal] = None
-    stipend_interval: Optional[str] = None
-    min_stipend: Optional[Decimal] = None
-    max_stipend: Optional[Decimal] = None
-
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
-    duration_weeks: Optional[int] = None
-    deadline: Optional[date] = None
-
-    experience_level: Optional[str] = None
-    requirements_summary: Optional[str] = None
-    description_markdown: Optional[str] = None
-    canonical_application_url: str
-    status: str = "active"
-
-
-class InternshipCreate(InternshipBase):
-    """Schema for creating or upserting an internship."""
-
-    company_id: uuid.UUID
-    content_hash: Optional[str] = None
-    source_adapter: str
-    source_url: str
-    ats_job_id: Optional[str] = None
-    raw_snapshot_id: Optional[uuid.UUID] = None
-    extracted_fields: Dict[str, Any] = Field(default_factory=dict)
-    inferred_fields: Dict[str, Any] = Field(default_factory=dict)
-
-
-class InternshipRead(InternshipBase):
-    """Schema for reading a canonical internship with provenance."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    company_id: uuid.UUID
-    company: Optional[CompanyRead] = None
-    source_records: List[SourceRecordRead] = Field(default_factory=list)
+    normalized_title: str | None = None
+    location: str | None = None
+    city: str | None = None
+    country: str | None = None
+    remote: bool
+    employment_type: str | None = None
+    stipend_min: float | None = None
+    stipend_max: float | None = None
+    currency: str | None = None
+    duration_months: int | None = None
+    deadline: date | None = None
+    posted_at: datetime | None = None
     discovered_at: datetime
-    last_verified_at: datetime
-    created_at: datetime
-    updated_at: datetime
+    last_verified_at: datetime | None = None
+    status: str
+    ats: str
+    apply_url: str
+    skills: list[str] = Field(default_factory=list)
+    experience: str | None = None
+    source_records: list[SourceRecordRead] = Field(default_factory=list)
+    content_hash: str | None = None
+    duplicate_count: int = 0
+    link_check: LinkCheckRead | None = None
+
+
+class FacetItem(BaseModel):
+    value: str | int | float
+    label: str
+    count: int
+
+
+class Facets(BaseModel):
+    locations: list[FacetItem] = Field(default_factory=list)
+    cities: list[FacetItem] = Field(default_factory=list)
+    ats: list[FacetItem] = Field(default_factory=list)
+    statuses: list[FacetItem] = Field(default_factory=list)
+    skills: list[FacetItem] = Field(default_factory=list)
+    duration: list[FacetItem] = Field(default_factory=list)
 
 
 class InternshipSearchParams(BaseModel):
-    """Search and filter parameters for listing internships."""
+    q: str = ""
+    location: list[str] = Field(default_factory=list)
+    remote: bool | None = None
+    ats: list[str] = Field(default_factory=list)
+    status: list[str] = Field(default_factory=list)
+    stipendMin: float | None = None
+    stipendMax: float | None = None
+    duration: list[int] = Field(default_factory=list)
+    postedWithin: str | None = None
+    skills: list[str] = Field(default_factory=list)
+    hasDeadline: bool | None = None
+    stipendStated: bool | None = None
+    sort: str = "newest"
+    page: int = Field(default=1, ge=1)
+    pageSize: int = Field(default=10, ge=1, le=100)
 
-    q: Optional[str] = Field(default=None, description="Keywords for title, department, or company search")
-    location: Optional[str] = Field(default=None, description="City, state, or location string")
-    remote: Optional[bool] = Field(default=None, description="Filter remote positions only")
-    country: Optional[str] = Field(default=None, description="Two-letter or full country name")
-    stipend: Optional[bool] = Field(default=None, description="Only show listings with explicit compensation")
-    role_category: Optional[str] = Field(default=None, description="Role track (e.g. Engineering, Product)")
-    posted_after: Optional[datetime] = Field(default=None, description="Listings discovered after this timestamp")
-    status: Optional[str] = Field(default="active", description="Filter by status ('active', 'expired', 'all')")
-    page: int = Field(default=1, ge=1, description="Page number starting from 1")
-    page_size: int = Field(default=20, ge=1, le=100, description="Items per page (max 100)")
+    @field_validator("location", "ats", "status", "skills", mode="before")
+    @classmethod
+    def split_lists(cls, value: Any) -> list[Any]:
+        return as_list(value)
+
+    @field_validator("duration", mode="before")
+    @classmethod
+    def split_durations(cls, value: Any) -> list[int]:
+        return [int(item) for item in as_list(value) if str(item).isdigit()]
 
 
 class PaginatedInternshipsResponse(BaseModel):
-    """Paginated response wrapper for internship search."""
-
-    items: List[InternshipRead]
+    items: list[InternshipRead]
     total: int
     page: int
-    page_size: int
-    total_pages: int
+    pageSize: int
+    totalPages: int
+    facets: Facets
+
+
+class CompanyRead(BaseModel):
+    id: uuid.UUID
+    name: str
+    domain: str | None = None
+    careers_url: str | None = None
+    ats: str
+    last_crawled_at: datetime | None = None
+    open_roles: int = 0
+    sample_roles: int = 0
+    spark: list[int] = Field(default_factory=list)
+    internships: list[InternshipRead] | None = None
+
+
+class CrawlRunRead(BaseModel):
+    id: uuid.UUID
+    adapter: str
+    target: str
+    started_at: datetime
+    duration_s: int
+    status: str
+    discovered: int
+    new: int
+    errors: int
+    error_detail: str | None = None
+
+
+class DiscoveryPoint(BaseModel):
+    date: str
+    label: str
+    discovered: int
+    published: int
+
+
+class AtsBreakdown(BaseModel):
+    ats: str
+    count: int
+    share: float
+
+
+class LinkHealthItem(BaseModel):
+    status: str
+    label: str
+    count: int
+    percent: float
+
+
+class Stage(BaseModel):
+    key: str
+    name: str
+    description: str
+    count: int
+    discarded: int
+
+
+class OverviewRead(BaseModel):
+    liveCount: int
+    totalRecords: int
+    verifiedAt: datetime | None = None
+    lastCrawlAt: datetime | None = None
+    discovered24h: int
+    discovered7d: int
+    newCompanies7d: int
+    medianVerifyMinutes: float
+    discovery: list[DiscoveryPoint]
+    atsBreakdown: list[AtsBreakdown]
+    linkHealth: list[LinkHealthItem]
+    stages: list[Stage]
+    newIds: list[str]
+    newArrivals: list[InternshipRead]
+
+
+class PipelineRead(BaseModel):
+    stages: list[Stage]
+    discovered: int
+    discarded: int
+    published: int
+    lastCrawlAt: datetime | None = None

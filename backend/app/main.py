@@ -1,9 +1,13 @@
 # backend/app/main.py
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes.analytics import router as analytics_router
+from app.api.routes.companies import router as companies_router
+from app.api.routes.crawl_runs import router as crawl_runs_router
 from app.api.routes.health import router as health_router
 from app.api.routes.internships import router as internships_router
 from app.core.config import settings
@@ -46,6 +50,9 @@ def create_application() -> FastAPI:
     # Register API Routers
     app.include_router(health_router, prefix=settings.API_V1_STR)
     app.include_router(internships_router, prefix=settings.API_V1_STR)
+    app.include_router(companies_router, prefix=settings.API_V1_STR)
+    app.include_router(crawl_runs_router, prefix=settings.API_V1_STR)
+    app.include_router(analytics_router, prefix=settings.API_V1_STR)
 
     return app
 

@@ -13,7 +13,8 @@ def test_routes_registered_in_openapi() -> None:
 
     # Verify query parameters for /api/v1/internships
     internship_params = [
-        param["name"] for param in paths["/api/v1/internships"]["get"].get("parameters", [])
+        param["name"]
+        for param in paths["/api/v1/internships"]["get"].get("parameters", [])
     ]
     assert "q" in internship_params
     assert "location" in internship_params

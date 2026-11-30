@@ -1,40 +1,34 @@
-# backend/app/models/crawl_run.py
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING, List, Optional
 import uuid
-from sqlalchemy import DateTime, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from app.db.base import Base
+from datetime import datetime
 
-if TYPE_CHECKING:
-    from app.models.raw_snapshot import RawSnapshot
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
 
 
 class CrawlRun(Base):
-    """Execution audit tracking each crawl execution and telemetry."""
-
     __tablename__ = "crawl_runs"
 
-    adapter_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
-    status: Mapped[str] = mapped_column(String(50), nullable=False, default="running", index=True)
-    items_discovered: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    items_extracted: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    items_ingested: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    errors_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    error_log: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    started_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        nullable=False,
-    )
-    completed_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True),
+    source_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("sources.id", ondelete="SET NULL"),
         nullable=True,
+        index=True,
     )
-
-    # Relationships
-    raw_snapshots: Mapped[List["RawSnapshot"]] = relationship(
-        "RawSnapshot",
-        back_populates="crawl_run",
-        cascade="all, delete-orphan",
+    adapter: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    target: Mapped[str] = mapped_column(String(255), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, index=True
     )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    duration_s: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    discovered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    new: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    unchanged: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    errors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)

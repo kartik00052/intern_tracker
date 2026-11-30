@@ -1,20 +1,33 @@
-# backend/app/schemas/__init__.py
 from app.schemas.internship import (
+    AtsBreakdown,
     CompanyRead,
-    InternshipBase,
-    InternshipCreate,
+    CrawlRunRead,
+    DiscoveryPoint,
+    FacetItem,
+    Facets,
     InternshipRead,
     InternshipSearchParams,
+    LinkCheckRead,
+    OverviewRead,
     PaginatedInternshipsResponse,
+    PipelineRead,
     SourceRecordRead,
+    Stage,
 )
 
 __all__ = [
+    "AtsBreakdown",
     "CompanyRead",
-    "InternshipBase",
-    "InternshipCreate",
+    "CrawlRunRead",
+    "DiscoveryPoint",
+    "FacetItem",
+    "Facets",
     "InternshipRead",
     "InternshipSearchParams",
+    "LinkCheckRead",
+    "OverviewRead",
     "PaginatedInternshipsResponse",
+    "PipelineRead",
     "SourceRecordRead",
+    "Stage",
 ]

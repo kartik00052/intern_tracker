@@ -1,142 +1,224 @@
-# backend/scripts/run_crawler.py
 import argparse
 import asyncio
 import sys
-import uuid
+from collections import Counter
+from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
-from app.crawler.pipelines.normalization import EntityNormalizer
-from app.crawler.spiders.base import CompanyTarget
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.crawler.pipelines.classification import classify
+from app.crawler.pipelines.normalization import normalize
+from app.crawler.spiders.base import (
+    ATS_GREENHOUSE,
+    ATS_LEVER,
+    BaseSourceAdapter,
+    CompanyTarget,
+)
 from app.crawler.spiders.greenhouse import GreenhouseAdapter
+from app.crawler.spiders.lever import LeverAdapter
 from app.db.session import async_session_factory
-from app.models.company import Company
 from app.models.crawl_run import CrawlRun
 from app.models.raw_snapshot import RawSnapshot
+from app.models.source import Source
 from app.repositories.internship_repo import InternshipRepository
+from app.utils.safe_http import SafeHTTPError
+
+_policy = getattr(asyncio, "WindowsSelectorEventLoopPolicy", None)
+if _policy is not None:
+    asyncio.set_event_loop_policy(_policy())
+
+ADAPTERS: dict[str, type[BaseSourceAdapter]] = {
+    ATS_GREENHOUSE: GreenhouseAdapter,
+    ATS_LEVER: LeverAdapter,
+}
 
 
-async def run_greenhouse_crawler(company_name: str, board_token: str) -> None:
-    """Execute a standalone crawl run against a Greenhouse job board."""
-    slug = board_token.lower()
-    print(f"[*] Starting Greenhouse crawl for company '{company_name}' (board token: '{board_token}')...")
+def target_for(source: Source) -> CompanyTarget:
+    return CompanyTarget(
+        source_id=source.id,
+        company_id=source.company_id,
+        company_name=source.company.name,
+        ats=source.ats_name,
+        board_token=source.board_token,
+        base_url=source.base_url,
+        careers_url=source.company.careers_url,
+    )
+
+
+async def crawl_source(session: AsyncSession, source: Source) -> dict[str, int]:
+    adapter_cls = ADAPTERS.get(source.ats_name)
+    if adapter_cls is None:
+        raise ValueError(f"no adapter for ATS {source.ats_name}")
+    adapter = adapter_cls()
+    started_at = datetime.now(UTC)
+    run = CrawlRun(
+        source_id=source.id,
+        adapter=source.ats_name,
+        target=f"{source.company.name}/{source.board_token}",
+        started_at=started_at,
+        status="running",
+    )
+    session.add(run)
+    await session.flush()
+
+    counts = Counter(
+        {
+            "discovered": 0,
+            "new": 0,
+            "updated": 0,
+            "unchanged": 0,
+            "excluded": 0,
+            "uncertain": 0,
+            "errors": 0,
+        }
+    )
+    reasons: Counter[str] = Counter()
+    repo = InternshipRepository(session)
+
+    try:
+        fetch, candidates = await adapter.collect(target_for(source))
+        counts["discovered"] = len(candidates)
+        snapshot = RawSnapshot(
+            source_id=source.id,
+            url=fetch.url,
+            fetched_at=fetch.fetched_at,
+            http_status=fetch.http_status,
+            content_hash=fetch.content_hash,
+            payload=fetch.payload,
+            payload_text=fetch.payload_text,
+            size_bytes=fetch.size_bytes,
+        )
+        session.add(snapshot)
+        await session.flush()
+
+        for candidate in candidates:
+            if not candidate.ats_job_id or not candidate.title:
+                counts["errors"] += 1
+                reasons["missing_required_field"] += 1
+                continue
+            classification, classification_reasons = classify(candidate)
+            reasons.update(classification_reasons)
+            if classification != "internship":
+                counts[classification] += 1
+                continue
+            normalized = normalize(candidate, classification, classification_reasons)
+            _, action = await repo.upsert(source.id, normalized, snapshot.id)
+            counts[action] += 1
+
+        source.status = "verified"
+        source.last_success_at = datetime.now(UTC)
+        source.last_http_status = fetch.http_status
+        source.jobs_seen = len(candidates)
+        source.internships_found = (
+            counts["new"] + counts["updated"] + counts["unchanged"]
+        )
+        source.verified_on = source.last_success_at
+        source.failure_count = 0
+        source.notes = None
+        run.status = "success" if counts["errors"] == 0 else "partial"
+    except (SafeHTTPError, SQLAlchemyError, ValueError, TypeError, RuntimeError) as exc:
+        counts["errors"] += 1
+        reasons["fetch_failed"] += 1
+        source.status = "failed"
+        source.failure_count += 1
+        source.notes = f"{type(exc).__name__}: {exc}"
+        run.status = "failed"
+        run.error_summary = source.notes
+    finally:
+        await adapter.close()
+
+    run.discovered = counts["discovered"]
+    run.new = counts["new"]
+    run.updated = counts["updated"]
+    run.unchanged = counts["unchanged"]
+    run.errors = counts["errors"]
+    run.finished_at = datetime.now(UTC)
+    run.duration_s = int((run.finished_at - started_at).total_seconds())
+    await session.commit()
+
+    print(
+        f"{source.ats_name:10s} {source.board_token:20s} "
+        f"discovered={counts['discovered']:3d} new={counts['new']:2d} "
+        f"updated={counts['updated']:2d} unchanged={counts['unchanged']:2d} "
+        f"excluded={counts['excluded']:2d} uncertain={counts['uncertain']:2d} "
+        f"errors={counts['errors']} status={run.status}"
+    )
+    if reasons:
+        print(f"  reasons: {dict(reasons)}")
+    return dict(counts)
+
+
+async def run_crawler(
+    ats: str | None, board_token: str | None, all_enabled: bool, limit: int | None
+) -> int:
+    stmt = (
+        select(Source)
+        .options(selectinload(Source.company))
+        .where(Source.enabled.is_(True))
+    )
+    if ats:
+        stmt = stmt.where(Source.ats_name == ats)
+    if board_token:
+        stmt = stmt.where(Source.board_token == board_token)
+    stmt = stmt.order_by(Source.ats_name, Source.board_token)
+    if limit is not None:
+        stmt = stmt.limit(limit)
 
     async with async_session_factory() as session:
-        # 1. Fetch or create Company record
-        stmt = select(Company).where(Company.slug == slug)
-        res = await session.execute(stmt)
-        company = res.scalar_one_or_none()
-
-        if not company:
-            company = Company(
-                id=uuid.uuid4(),
-                name=company_name,
-                slug=slug,
-                ats_provider="greenhouse",
-                ats_identifier=board_token,
-                careers_url=f"https://boards.greenhouse.io/{board_token}",
-            )
-            session.add(company)
-            await session.commit()
-            print(f"[+] Created target company entry in database with ID: {company.id}")
-
-        # 2. Initialize CrawlRun audit entry
-        crawl_run = CrawlRun(
-            adapter_name="greenhouse",
-            status="running",
+        result = await session.execute(stmt)
+        sources = list(result.scalars().all())
+    if not sources:
+        print(
+            "No enabled verified sources matched; run scripts/verify_sources.py first."
         )
-        session.add(crawl_run)
-        await session.commit()
+        return 1
+    print(f"Crawling {len(sources)} verified source(s).")
 
-        # 3. Initialize adapter and pipelines
-        adapter = GreenhouseAdapter()
-        normalizer = EntityNormalizer()
-        repo = InternshipRepository(session)
-
-        target = CompanyTarget(
-            id=company.id,
-            name=company.name,
-            slug=company.slug,
-            ats_identifier=board_token,
-            careers_url=company.careers_url,
+    totals: Counter[str] = Counter()
+    async with async_session_factory() as session:
+        fresh = await session.execute(
+            select(Source)
+            .options(selectinload(Source.company))
+            .where(Source.id.in_([source.id for source in sources]))
         )
+        for source in fresh.scalars().all():
+            counts = await crawl_source(session, source)
+            totals.update(counts)
 
-        discovered = 0
-        extracted = 0
-        ingested = 0
-        errors = 0
-
-        try:
-            async for raw_record in adapter.fetch_jobs(target):
-                discovered += 1
-
-                # Save raw snapshot
-                snapshot = RawSnapshot(
-                    crawl_run_id=crawl_run.id,
-                    source_url=raw_record.source_url,
-                    content_type=raw_record.content_type,
-                    raw_payload=raw_record.raw_payload,
-                    payload_hash=raw_record.payload_hash,
-                )
-                session.add(snapshot)
-                await session.flush()
-
-                # Parse job
-                extracted_job = adapter.parse_job(raw_record)
-                extracted += 1
-
-                # Classify and normalize
-                normalized_payload = normalizer.process(
-                    extracted_job,
-                    raw_snapshot_id=snapshot.id,
-                )
-
-                if normalized_payload is None:
-                    # Filtered out (not an internship role)
-                    continue
-
-                # Upsert canonical internship
-                await repo.upsert(normalized_payload)
-                ingested += 1
-                print(f"[+] Ingested verified internship: {normalized_payload.normalized_title} ({normalized_payload.location or 'Remote'})")
-
-            # Finalize crawl run
-            crawl_run.status = "completed"
-            crawl_run.items_discovered = discovered
-            crawl_run.items_extracted = extracted
-            crawl_run.items_ingested = ingested
-            crawl_run.errors_count = errors
-            await session.commit()
-
-            print("\n================== CRAWL SUMMARY ==================")
-            print(f" Discovered Listings : {discovered}")
-            print(f" Extracted Jobs      : {extracted}")
-            print(f" Ingested Internships: {ingested}")
-            print(f" Non-internships     : {extracted - ingested}")
-            print(f" Status              : COMPLETED")
-            print("===================================================\n")
-
-        except Exception as e:
-            await session.rollback()
-            crawl_run.status = "failed"
-            crawl_run.error_log = str(e)
-            crawl_run.errors_count = errors + 1
-            await session.commit()
-            print(f"[!] Crawl failed with error: {e}", file=sys.stderr)
-            raise
-        finally:
-            await adapter.close()
+    print(
+        f"TOTAL discovered={totals['discovered']} new={totals['new']} updated={totals['updated']} "
+        f"unchanged={totals['unchanged']} excluded={totals['excluded']} "
+        f"uncertain={totals['uncertain']} errors={totals['errors']}"
+    )
+    return 0 if totals["errors"] == 0 else 1
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run ATS crawler against a target board.")
-    parser.add_argument("--adapter", default="greenhouse", choices=["greenhouse"], help="ATS adapter name")
-    parser.add_argument("--company-name", default="Figma", help="Target company name")
-    parser.add_argument("--board-token", default="figma", help="ATS board identifier/token")
+    parser = argparse.ArgumentParser(
+        description="Crawl verified Greenhouse/Lever sources."
+    )
+    parser.add_argument(
+        "--all-enabled", action="store_true", help="crawl every enabled verified source"
+    )
+    parser.add_argument(
+        "--ats", choices=[ATS_GREENHOUSE, ATS_LEVER], help="limit to one ATS"
+    )
+    parser.add_argument("--board-token", help="limit to one board token")
+    parser.add_argument("--limit", type=int, help="limit the number of sources")
     args = parser.parse_args()
-
-    asyncio.run(run_greenhouse_crawler(args.company_name, args.board_token))
+    if not (args.all_enabled or args.ats or args.board_token):
+        parser.error("use --all-enabled, --ats, or --board-token")
+    raise SystemExit(
+        asyncio.run(
+            run_crawler(args.ats, args.board_token, args.all_enabled, args.limit)
+        )
+    )
 
 
 if __name__ == "__main__":

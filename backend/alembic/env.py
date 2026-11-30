@@ -1,14 +1,14 @@
 # backend/alembic/env.py
 import asyncio
 from logging.config import fileConfig
-from alembic import context
+
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+from alembic import context
 from app.core.config import settings
 from app.db.base import Base
-import app.models  # Ensure all model tables are registered in Base.metadata
 
 config = context.config
 
@@ -65,7 +65,9 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode."""
+    policy = getattr(asyncio, "WindowsSelectorEventLoopPolicy", None)
+    if policy is not None:
+        asyncio.set_event_loop_policy(policy())
     asyncio.run(run_async_migrations())
 
 

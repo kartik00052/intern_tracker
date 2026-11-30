@@ -1,60 +1,83 @@
-# backend/tests/crawler/test_classifier.py
+from collections.abc import Callable
+
 import pytest
-from app.crawler.pipelines.classification import InternshipClassifier
+
+from app.crawler.pipelines.classification import classify
+from app.crawler.spiders.base import JobCandidate
 
 
 @pytest.fixture
-def classifier() -> InternshipClassifier:
-    return InternshipClassifier()
+def candidate_factory(job_candidate_factory: Callable[..., JobCandidate]) -> Callable[..., JobCandidate]:
+    return job_candidate_factory
 
 
-def test_positive_internship_titles(classifier: InternshipClassifier) -> None:
-    """Validate that standard internship indicators are recognized with high confidence."""
-    test_cases = [
-        ("Software Engineering Intern", "Software Engineering"),
-        ("Summer 2026 Data Science Internship", "Data Science & AI"),
-        ("Hardware Engineering Co-op (Fall 2026)", "Hardware Engineering"),
-        ("Product Design Fellow", "Design & UX"),
-        ("Associate Product Manager Intern", "Product Management"),
-        ("Cybersecurity Apprentice", "Security & Cryptography"),
-        ("Undergraduate Research Intern", "General"),
-        ("Student Worker - Machine Learning", "Data Science & AI"),
-    ]
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Software Engineering Intern",
+        "Summer 2026 Data Science Internship",
+        "Hardware Engineering Co-op (Fall 2026)",
+        "Cybersecurity Apprentice",
+        "Undergraduate Research Intern",
+    ],
+)
+def test_positive_title_signals(title: str, candidate_factory: Callable[..., JobCandidate]) -> None:
+    classification, reasons = classify(candidate_factory(title))
 
-    for title, expected_category in test_cases:
-        res = classifier.classify(title)
-        assert res.is_internship is True, f"Failed to classify '{title}' as internship"
-        assert res.confidence >= 0.85
-        assert res.role_category == expected_category, f"Expected {expected_category}, got {res.role_category} for {title}"
+    assert classification == "internship"
+    assert "title_intern_signal" in reasons
 
 
-def test_negative_exclusion_titles(classifier: InternshipClassifier) -> None:
-    """Validate that experienced, leadership, or false positive keywords are strictly excluded."""
-    non_intern_cases = [
+def test_structured_intern_signal(
+    candidate_factory: Callable[..., JobCandidate],
+) -> None:
+    classification, reasons = classify(
+        candidate_factory(
+            "Prime Video Engineering Program", employment_type="Internship"
+        )
+    )
+
+    assert classification == "internship"
+    assert reasons == ["structured_intern_signal"]
+
+
+def test_department_internship_signal(
+    candidate_factory: Callable[..., JobCandidate],
+) -> None:
+    classification, reasons = classify(
+        candidate_factory("Backend Engineering Program", department="Early Careers Internships")
+    )
+
+    assert classification == "internship"
+    assert reasons == ["structured_intern_signal"]
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
         "Senior Software Engineer",
         "Staff Backend Engineer",
         "Engineering Director",
         "VP of Engineering",
-        "Product Manager",
-        "Internal Communications Manager",  # Contains "internal"
-        "International Business Analyst",   # Contains "international"
-        "Internet Systems Architect",       # Contains "internet"
+        "Internal Communications Manager",
+        "International Business Analyst",
+        "Internet Systems Architect",
         "Head of Design",
         "Principal Machine Learning Researcher",
-        "Lead DevOps Engineer",
-        "Tenured Research Scientist",
-    ]
+        "Internship Coordinator",
+        "Intern Recruiter",
+    ],
+)
+def test_exclusion_signals(title: str, candidate_factory: Callable[..., JobCandidate]) -> None:
+    classification, _ = classify(candidate_factory(title))
 
-    for title in non_intern_cases:
-        res = classifier.classify(title)
-        assert res.is_internship is False, f"Erroneously classified '{title}' as an internship"
-        assert res.confidence == 0.0
-        assert res.role_category == "Excluded"
+    assert classification == "excluded"
 
 
-def test_internship_with_leading_or_trailing_modifiers(classifier: InternshipClassifier) -> None:
-    """Verify robust recognition of complex titles."""
-    res = classifier.classify("2026 Summer - Software Engineering Intern (Backend Infrastructure)")
-    assert res.is_internship is True
-    assert res.role_category == "Software Engineering"
-    assert "keyword_intern" in res.matched_rules
+def test_ambiguous_title_is_uncertain(
+    candidate_factory: Callable[..., JobCandidate],
+) -> None:
+    classification, reasons = classify(candidate_factory("Product Design Fellow"))
+
+    assert classification == "uncertain"
+    assert reasons == ["no_positive_signal"]

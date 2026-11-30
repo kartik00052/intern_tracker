@@ -1,0 +1,51 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/airtable/jobs/7909563002",
+      "data_compliance": [
+        {
+          "type": "gdpr",
+          "requires_consent": false,
+          "requires_processing_consent": false,
+          "requires_retention_consent": false,
+          "retention_period": null,
+          "demographic_data_consent_applies": false
+        }
+      ],
+      "internal_job_id": 6125139002,
+      "location": {
+        "name": "London, United Kingdom "
+      },
+      "metadata": null,
+      "id": 7909563002,
+      "updated_at": "2026-11-20T11:58:13-05:00",
+      "requisition_id": "Pipeline",
+      "title": "Account Executive, Corporate ",
+      "company_name": "Airtable",
+      "first_published": "2025-03-17T10:06:20-04:00",
+      "language": "en",
+      "application_deadline": null,
+      "content": "<p>As a Corporate Account Executive at Airtable you will have the opportunity to work closely with a variety of clients and accounts.</p><p>Please note, this is a hybrid role based in London, England, UK.</p>",
+      "departments": [
+        {
+          "id": 4009067002,
+          "name": "Sales",
+          "child_ids": [],
+          "parent_id": 4060295002
+        }
+      ],
+      "offices": [
+        {
+          "id": 4046353002,
+          "name": "London",
+          "location": "London, England, United Kingdom",
+          "child_ids": [],
+          "parent_id": null
+        }
+      ],
+      "ai_disclaimer": null,
+      "include_ai_disclaimer": null,
+      "ai_opt_out_request_url": "http://app2.greenhouse.io/ai_opt_out_request/job_post/7909563002/ai_opt_out"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 # backend/app/crawler/pipelines/deduplication.py
-from typing import Optional, Sequence
+from collections.abc import Sequence
+
 from rapidfuzz import fuzz
 
 from app.models.internship import Internship
@@ -12,7 +13,9 @@ class DeduplicationPipeline:
     SCORE_THRESHOLD = 85.0
 
     @classmethod
-    def calculate_match_score(cls, candidate: InternshipCreate, existing: Internship) -> float:
+    def calculate_match_score(
+        cls, candidate: InternshipCreate, existing: Internship
+    ) -> float:
         """Calculate weighted composite similarity score between candidate and existing internship."""
         # 1. Company check: Must be identical company
         if str(candidate.company_id) != str(existing.company_id):
@@ -31,15 +34,21 @@ class DeduplicationPipeline:
         if not loc_score and candidate.city and existing.city:
             loc_score = fuzz.ratio(candidate.city.lower(), existing.city.lower())
         elif not loc_score and candidate.location and existing.location:
-            loc_score = fuzz.ratio(candidate.location.lower(), existing.location.lower())
+            loc_score = fuzz.ratio(
+                candidate.location.lower(), existing.location.lower()
+            )
 
         dept_score = 0.0
         if candidate.department and existing.department:
-            dept_score = fuzz.ratio(candidate.department.lower(), existing.department.lower())
+            dept_score = fuzz.ratio(
+                candidate.department.lower(), existing.department.lower()
+            )
         elif not candidate.department and not existing.department:
             dept_score = 100.0
 
-        composite_score = (0.50 * title_score) + (0.30 * loc_score) + (0.20 * dept_score)
+        composite_score = (
+            (0.50 * title_score) + (0.30 * loc_score) + (0.20 * dept_score)
+        )
         return composite_score
 
     @classmethod
@@ -47,9 +56,9 @@ class DeduplicationPipeline:
         cls,
         candidate: InternshipCreate,
         existing_pool: Sequence[Internship],
-    ) -> Optional[Internship]:
+    ) -> Internship | None:
         """Find the matching existing canonical internship or None if candidate is unique."""
-        best_candidate: Optional[Internship] = None
+        best_candidate: Internship | None = None
         best_score = 0.0
 
         for existing in existing_pool:
@@ -60,11 +69,17 @@ class DeduplicationPipeline:
                 return existing
 
             # 2. Exact canonical application URL match
-            if candidate.canonical_application_url == existing.canonical_application_url:
+            if (
+                candidate.canonical_application_url
+                == existing.canonical_application_url
+            ):
                 return existing
 
             # 3. Exact content hash match
-            if candidate.content_hash and candidate.content_hash == existing.content_hash:
+            if (
+                candidate.content_hash
+                and candidate.content_hash == existing.content_hash
+            ):
                 return existing
 
             # 4. Fuzzy RapidFuzz scoring
