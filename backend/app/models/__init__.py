@@ -6,6 +6,7 @@ from app.models.internship import Internship
 from app.models.link_check import LinkCheck
 from app.models.raw_snapshot import RawSnapshot
 from app.models.source import Source
+from app.models.source_candidate import SourceCandidate
 from app.models.source_record import SourceRecord
 
 __all__ = [
@@ -17,5 +18,6 @@ __all__ = [
     "LinkCheck",
     "RawSnapshot",
     "Source",
+    "SourceCandidate",
     "SourceRecord",
 ]

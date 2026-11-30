@@ -1,9 +1,13 @@
-import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from app.crawler.spiders.base import JobCandidate
+from app.utils.text_normalization import (
+    normalize_location,
+    normalize_text,
+    normalize_title,
+)
 
 COUNTRY_ALIASES = {
     "india": "India",
@@ -65,15 +69,11 @@ class NormalizedInternship:
     evidence: list[EvidenceData] = field(default_factory=list)
 
 
-def normalize_title(value: str) -> str:
-    normalized = unicodedata.normalize("NFKC", value or "")
-    return " ".join(normalized.split())
-
-
 def split_location(location: str | None) -> tuple[str | None, str | None]:
-    if not location:
+    clean = normalize_location(location)
+    if not clean:
         return None, None
-    parts = [part.strip() for part in location.split(",") if part.strip()]
+    parts = [part.strip() for part in clean.split(",") if part.strip()]
     country = None
     for part in reversed(parts):
         key = part.lower().strip()
@@ -93,8 +93,9 @@ def normalize(
     classification: str,
     reasons: list[str],
 ) -> NormalizedInternship:
-    title = normalize_title(candidate.title)
-    city, country_from_location = split_location(candidate.location)
+    title = normalize_title(candidate.title) or ""
+    location = normalize_location(candidate.location)
+    city, country_from_location = split_location(location)
     country = country_from_location
     is_remote = bool(
         candidate.extracted_fields.get("is_remote")
@@ -167,14 +168,15 @@ def normalize(
         "apply_url": f"ats:{candidate.ats}.apply_url",
         "ats_job_id": f"ats:{candidate.ats}.id",
     }
+    description_text = normalize_text(candidate.description_text)
     search_text = " ".join(
         part
         for part in (
-            candidate.company_name,
+            normalize_text(candidate.company_name),
             title,
-            candidate.location,
-            candidate.department,
-            candidate.description_text,
+            location,
+            normalize_text(candidate.department),
+            description_text,
         )
         if part
     ).lower()
@@ -183,13 +185,13 @@ def normalize(
         company_id=candidate.company_id,
         title=title,
         normalized_title=title,
-        location=candidate.location,
+        location=location,
         city=city,
         country=country,
         is_remote=is_remote,
         employment_type="Internship",
         work_mode=work_mode,
-        description_text=candidate.description_text,
+        description_text=description_text,
         skills=[],
         experience=None,
         classification=classification,

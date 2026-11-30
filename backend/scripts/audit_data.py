@@ -20,6 +20,7 @@ from app.crawler.spiders.base import JobCandidate
 from app.db.session import async_session_factory
 from app.models.internship import Internship
 from app.models.source import Source
+from app.models.source_candidate import SourceCandidate
 
 _policy = getattr(asyncio, "WindowsSelectorEventLoopPolicy", None)
 if _policy is not None:
@@ -183,11 +184,60 @@ async def audit(sample_size: int, registry_days: int) -> int:
     if stale:
         failures["registry_stale"] = stale
 
+    # Quality gap metrics (reported; not all are hard failures)
+    missing_desc = [
+        str(r.id) for r in records if not (r.description_text or "").strip()
+    ]
+    short_desc = [
+        str(r.id)
+        for r in records
+        if r.description_text and len(r.description_text.strip()) < 120
+    ]
+    missing_apply = [str(r.id) for r in records if not r.apply_url]
+    missing_source_snapshot = [
+        str(r.id)
+        for r in records
+        if not r.source_records
+        or any(sr.raw_snapshot_id is None for sr in r.source_records)
+    ]
+    if missing_apply:
+        failures["missing_apply_url"] = missing_apply
+    if missing_source_snapshot:
+        failures["source_record_missing_snapshot"] = missing_source_snapshot
+
     ats_counts = Counter(record.ats for record in records)
     country_counts = Counter(record.country or "unknown" for record in records)
     domain_counts = Counter(
         urlparse(record.apply_url).hostname or "unknown" for record in records
     )
+
+    per_ats: dict[str, dict[str, int]] = {}
+    for ats, count in ats_counts.items():
+        ats_records = [r for r in records if r.ats == ats]
+        per_ats[ats] = {
+            "count": count,
+            "missing_company": sum(1 for r in ats_records if not r.company_id),
+            "missing_title": sum(1 for r in ats_records if not r.title),
+            "missing_location": sum(1 for r in ats_records if not r.location),
+            "missing_country": sum(1 for r in ats_records if not r.country),
+            "missing_description": sum(
+                1 for r in ats_records if not (r.description_text or "").strip()
+            ),
+            "short_description": sum(
+                1
+                for r in ats_records
+                if r.description_text and len(r.description_text.strip()) < 120
+            ),
+            "missing_apply_url": sum(1 for r in ats_records if not r.apply_url),
+            "duplicate_original_ids": 0,
+        }
+    for (ats, original_id), ids in seen_jobs.items():
+        if len(set(ids)) > 1:
+            per_ats.setdefault(ats, {"count": 0})["duplicate_original_ids"] = (
+                per_ats.get(ats, {}).get("duplicate_original_ids", 0) + len(set(ids))
+            )
+    candidate_result = await session.execute(select(SourceCandidate))
+    candidates = list(candidate_result.scalars().all())
     verified = sum(1 for record in records if record.is_verified)
     fresh = sum(
         1
@@ -196,8 +246,11 @@ async def audit(sample_size: int, registry_days: int) -> int:
         and now - record.last_verified_at <= timedelta(days=7)
     )
 
+    excluded = sum(1 for r in records if r.classification == "excluded")
+    uncertain = sum(1 for r in records if r.classification == "uncertain")
+    internships = sum(1 for r in records if r.classification == "internship")
     print(
-        f"Internships: {len(records)} | Sources: {len(sources)} | enabled: {sum(1 for s in sources if s.enabled)}"
+        f"Internships: {internships} | Uncertain: {uncertain} | Excluded: {excluded} | Sources: {len(sources)} | enabled: {sum(1 for s in sources if s.enabled)}"
     )
     print(f"By ATS: {dict(ats_counts)}")
     print(f"By country: {dict(country_counts)}")
@@ -208,6 +261,14 @@ async def audit(sample_size: int, registry_days: int) -> int:
         f"| verified: {verified} | unverified: {len(records) - verified}"
     )
     print(f"Freshness (verified in last 7 days): {fresh}/{len(records)}")
+    print(
+        f"Quality gaps: missing_description={len(missing_desc)} short_description={len(short_desc)} missing_apply_url={len(missing_apply)} source_record_missing_snapshot={len(missing_source_snapshot)}"
+    )
+    for ats, stats in sorted(per_ats.items()):
+        print(f"  ATS {ats}: {stats}")
+    if candidates:
+        by_status = Counter(c.status for c in candidates)
+        print(f"Candidates: {dict(by_status)}")
     for check in (
         "provenance",
         "url_validity",
@@ -219,6 +280,8 @@ async def audit(sample_size: int, registry_days: int) -> int:
         "evidence",
         "dedup",
         "registry_stale",
+        "missing_apply_url",
+        "source_record_missing_snapshot",
     ):
         offenders = failures.get(check, [])
         print(f"{check}: {'PASS' if not offenders else 'FAIL'} ({len(offenders)})")
@@ -228,8 +291,9 @@ async def audit(sample_size: int, registry_days: int) -> int:
     if sample_size:
         print(f"\nManual review sample ({sample_size}):")
         for record in records[:sample_size]:
+            sr = record.source_records[0] if record.source_records else None
             print(
-                f"  {record.id} | {record.company.name if record.company else ''} | {record.title} | {record.apply_url}"
+                f"  {record.id} | {record.company.name if record.company else ''} | {record.title} | {record.apply_url} | source={sr.source_url if sr else ''}"
             )
 
     return 1 if failures else 0

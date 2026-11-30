@@ -1,9 +1,10 @@
 import hashlib
-import re
 from typing import Any
 
 import orjson
 from selectolax.lexbor import LexborHTMLParser
+
+from app.utils.text_normalization import normalize_text
 
 
 def canonical_json_bytes(value: Any) -> bytes:
@@ -19,12 +20,8 @@ def html_to_text(value: str | None) -> str | None:
         return None
     parser = LexborHTMLParser(value)
     text = parser.text(separator=" ", strip=True)
-    text = re.sub(r"\s+", " ", text or "").strip()
-    return text or None
+    return normalize_text(text)
 
 
 def clean_text(value: Any) -> str | None:
-    if value is None:
-        return None
-    text = re.sub(r"\s+", " ", str(value)).strip()
-    return text or None
+    return normalize_text(value)
