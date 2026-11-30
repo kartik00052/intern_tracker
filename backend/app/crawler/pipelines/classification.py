@@ -11,16 +11,19 @@ FALSE_POSITIVE_RE = re.compile(
     re.IGNORECASE,
 )
 SENIOR_RE = re.compile(
-    r"\b(senior|sr\.?|lead|manager|director|principal|staff)\b", re.IGNORECASE
+    r"\b(senior|sr\.?|lead|manager|director|principal|staff|vp|vice president|head)\b",
+    re.IGNORECASE,
 )
 PEOPLE_OPS_RE = re.compile(
-    r"\b(recruiter|recruiting|talent|people ops|hr)\b", re.IGNORECASE
+    r"\b(recruiter|recruiting|talent|people ops|hr|program manager|coordinator)\b",
+    re.IGNORECASE,
 )
 STRUCTURED_INTERN_RE = re.compile(
     r"^\s*(intern|internship|internships|co-?op)\s*$", re.IGNORECASE
 )
 EARLY_CAREERS_INTERNSHIP_RE = re.compile(
-    r"\b(internship|interns|early[- ]careers?[- ]intern)\b", re.IGNORECASE
+    r"\b(internship|interns|early[- ]careers?(?:\s+interns(?:hips?)?)?)\b",
+    re.IGNORECASE,
 )
 
 

@@ -131,12 +131,15 @@ async def audit(sample_size: int, registry_days: int) -> int:
         if record.work_mode not in ALLOWED_WORK_MODE:
             failures["enums"].append(f"{key}:work_mode={record.work_mode}")
         if record.classification == "internship":
-            candidate = sample_job(record)
+            structured_positive = "structured_intern_signal" in (
+                record.classification_reasons or []
+            )
             positive = bool(
-                POSITIVE_TITLE_RE.search(record.title) or candidate.employment_type
+                structured_positive or POSITIVE_TITLE_RE.search(record.title or "")
             )
             negative = bool(
-                FALSE_POSITIVE_RE.search(record.title) or SENIOR_RE.search(record.title)
+                FALSE_POSITIVE_RE.search(record.title or "")
+                or SENIOR_RE.search(record.title or "")
             )
             if not positive or negative:
                 failures["purity"].append(key)

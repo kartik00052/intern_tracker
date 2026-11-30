@@ -16,9 +16,9 @@ def test_lever_adapter_parses_live_fixture(lever_fetch: SourceFetch) -> None:
     assert candidate.department == "Client Solutions"
     assert candidate.location == "Washington, DC"
     assert candidate.employment_type == "Full-time"
-    assert candidate.is_remote is True
     assert candidate.extracted_fields["workplace_type"] == "hybrid"
     assert candidate.extracted_fields["work_mode"] == "hybrid"
+    assert candidate.extracted_fields["is_remote"] is True
     assert candidate.application_url == (
         "https://jobs.lever.co/alloy/09561ec2-92db-40fb-b9ab-0c82f0ba9a6e/apply"
     )
@@ -46,4 +46,7 @@ def test_lever_normalization_preserves_provenance(lever_fetch: SourceFetch) -> N
     assert normalized.work_mode == "hybrid"
     assert normalized.classification == "excluded"
     assert normalized.field_provenance["apply_url"] == "ats:lever.apply_url"
-    assert any(item.field == "work_mode" for item in normalized.evidence)
+    assert any(
+        item.field == "work_mode" and item.method == "extracted"
+        for item in normalized.evidence
+    )

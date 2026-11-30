@@ -39,7 +39,9 @@ class InternshipRepository:
             select(Internship)
             .options(
                 selectinload(Internship.company),
-                selectinload(Internship.source_records).selectinload(SourceRecord.source),
+                selectinload(Internship.source_records).selectinload(
+                    SourceRecord.source
+                ),
                 selectinload(Internship.link_checks),
             )
             .where(Internship.id == internship_id)
@@ -180,7 +182,9 @@ class InternshipRepository:
             select(Internship)
             .options(
                 selectinload(Internship.company),
-                selectinload(Internship.source_records).selectinload(SourceRecord.source),
+                selectinload(Internship.source_records).selectinload(
+                    SourceRecord.source
+                ),
                 selectinload(Internship.link_checks),
             )
             .where(Internship.classification == "internship")

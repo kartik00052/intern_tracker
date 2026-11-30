@@ -7,7 +7,9 @@ from app.crawler.spiders.base import JobCandidate
 
 
 @pytest.fixture
-def candidate_factory(job_candidate_factory: Callable[..., JobCandidate]) -> Callable[..., JobCandidate]:
+def candidate_factory(
+    job_candidate_factory: Callable[..., JobCandidate],
+) -> Callable[..., JobCandidate]:
     return job_candidate_factory
 
 
@@ -21,7 +23,9 @@ def candidate_factory(job_candidate_factory: Callable[..., JobCandidate]) -> Cal
         "Undergraduate Research Intern",
     ],
 )
-def test_positive_title_signals(title: str, candidate_factory: Callable[..., JobCandidate]) -> None:
+def test_positive_title_signals(
+    title: str, candidate_factory: Callable[..., JobCandidate]
+) -> None:
     classification, reasons = classify(candidate_factory(title))
 
     assert classification == "internship"
@@ -45,7 +49,9 @@ def test_department_internship_signal(
     candidate_factory: Callable[..., JobCandidate],
 ) -> None:
     classification, reasons = classify(
-        candidate_factory("Backend Engineering Program", department="Early Careers Internships")
+        candidate_factory(
+            "Backend Engineering Program", department="Early Careers Internships"
+        )
     )
 
     assert classification == "internship"
@@ -68,7 +74,9 @@ def test_department_internship_signal(
         "Intern Recruiter",
     ],
 )
-def test_exclusion_signals(title: str, candidate_factory: Callable[..., JobCandidate]) -> None:
+def test_exclusion_signals(
+    title: str, candidate_factory: Callable[..., JobCandidate]
+) -> None:
     classification, _ = classify(candidate_factory(title))
 
     assert classification == "excluded"

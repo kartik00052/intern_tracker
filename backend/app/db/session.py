@@ -1,4 +1,5 @@
 # backend/app/db/session.py
+import asyncio
 from collections.abc import AsyncGenerator
 
 from sqlalchemy.ext.asyncio import (
@@ -8,6 +9,10 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from app.core.config import settings
+
+_policy = getattr(asyncio, "WindowsSelectorEventLoopPolicy", None)
+if _policy is not None:
+    asyncio.set_event_loop_policy(_policy())
 
 
 def get_async_database_url(url: str) -> str:

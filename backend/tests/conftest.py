@@ -189,7 +189,9 @@ def normalized_factory() -> Callable[..., NormalizedInternship]:
 
 @pytest_asyncio.fixture
 async def db_session() -> AsyncSession:
-    engine = create_async_engine(settings.TEST_DATABASE_URL, future=True, pool_pre_ping=True)
+    engine = create_async_engine(
+        settings.TEST_DATABASE_URL, future=True, pool_pre_ping=True
+    )
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.drop_all)
         await connection.run_sync(Base.metadata.create_all)
@@ -220,7 +222,7 @@ async def seeded_db(
         last_http_status=200,
     )
     snapshot = RawSnapshot(
-        source=source,
+        source_id=source.id,
         url=GREENHOUSE_URL,
         fetched_at=now,
         http_status=200,
@@ -229,7 +231,19 @@ async def seeded_db(
         payload_text=orjson.dumps({"jobs": []}).decode("utf-8"),
         size_bytes=11,
     )
-    db_session.add_all([company, source, snapshot])
+    db_session.add_all([company, source])
+    await db_session.flush()
+    snapshot = RawSnapshot(
+        source_id=source.id,
+        url=GREENHOUSE_URL,
+        fetched_at=now,
+        http_status=200,
+        content_hash=sha256_json({"jobs": []}),
+        payload={"jobs": []},
+        payload_text=orjson.dumps({"jobs": []}).decode("utf-8"),
+        size_bytes=11,
+    )
+    db_session.add(snapshot)
     await db_session.flush()
 
     repository = InternshipRepository(db_session)

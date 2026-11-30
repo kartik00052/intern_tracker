@@ -3,7 +3,7 @@ import re
 from typing import Any
 
 import orjson
-from selectolax.parser import HTMLParser
+from selectolax.lexbor import LexborHTMLParser
 
 
 def canonical_json_bytes(value: Any) -> bytes:
@@ -17,7 +17,7 @@ def sha256_json(value: Any) -> str:
 def html_to_text(value: str | None) -> str | None:
     if not value:
         return None
-    parser = HTMLParser(value)
+    parser = LexborHTMLParser(value)
     text = parser.text(separator=" ", strip=True)
     text = re.sub(r"\s+", " ", text or "").strip()
     return text or None

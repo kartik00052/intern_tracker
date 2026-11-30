@@ -62,7 +62,7 @@ async def crawl_source(session: AsyncSession, source: Source) -> dict[str, int]:
         adapter=source.ats_name,
         target=f"{source.company.name}/{source.board_token}",
         started_at=started_at,
-        status="running",
+        status="partial",
     )
     session.add(run)
     await session.flush()

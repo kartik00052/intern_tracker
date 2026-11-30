@@ -27,7 +27,8 @@ async def load_company_data(
     internship_result = await db.execute(
         select(Internship)
         .options(
-            selectinload(Internship.company),             selectinload(Internship.source_records).selectinload(SourceRecord.source)
+            selectinload(Internship.company),
+            selectinload(Internship.source_records).selectinload(SourceRecord.source),
         )
         .where(Internship.classification == "internship")
     )

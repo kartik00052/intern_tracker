@@ -105,12 +105,28 @@ def normalize(
     ) or candidate.inferred_fields.get("work_mode")
     evidence: list[EvidenceData] = []
 
-    if candidate.inferred_fields:
-        evidence_text = candidate.inferred_fields.get("evidence_text")
-        for key in ("is_remote", "work_mode"):
-            if key not in candidate.inferred_fields:
-                continue
+    for key in ("is_remote", "work_mode"):
+        if (
+            key in candidate.extracted_fields
+            and candidate.extracted_fields[key] is not None
+        ):
+            value = candidate.extracted_fields[key]
+            evidence.append(
+                EvidenceData(
+                    field=key,
+                    value=None
+                    if value is None
+                    else str(value).lower()
+                    if isinstance(value, bool)
+                    else str(value),
+                    method="extracted",
+                    confidence=1.0,
+                    evidence_text=f"ats:{candidate.ats}.{key}",
+                )
+            )
+        elif key in candidate.inferred_fields:
             value = candidate.inferred_fields[key]
+            evidence_text = candidate.inferred_fields.get("evidence_text")
             evidence.append(
                 EvidenceData(
                     field=key,
